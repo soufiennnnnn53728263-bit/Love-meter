@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Our love meter</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff6c9;--card:#fffdf2;--ink:#3a2c00;--soft:#735e14;--love:#f5bc00;--line:#efdc8c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#221b00;--card:#362c05;--ink:#fff3c4;--soft:#d9c57a;--love:#ffd43b;--line:#5c4d12;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#221b00;--card:#362c05;--ink:#fff3c4;--soft:#d9c57a;--love:#ffd43b;--line:#5c4d12;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Fraunces,Georgia,serif;text-align:center}
+main{max-width:420px;margin:auto;padding:20px}
+h1{font-size:1.7rem;margin:8px 0 16px}
+h2{font-size:1.15rem;margin:0 0 8px}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:10px 18px;cursor:pointer}
+button[aria-pressed="true"],#send{background:var(--love);border-color:var(--love);color:#2b2000;font-weight:700}
+button:disabled{opacity:.5}
+svg{width:200px;max-width:70%}
+#pct{font-size:3rem;font-weight:700;margin:0}
+#msg{white-space:pre-wrap;overflow-wrap:anywhere;font-size:1.25rem}
+#when,#status{color:var(--soft);font-size:.9rem}
+section{background:var(--card);border-radius:24px;padding:18px;margin-top:20px}
+input[type=range]{width:100%;accent-color:var(--love)}
+form input,textarea{width:100%;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:10px;margin:8px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Our love meter</h1>
+<form id="login"><input id="email" type="email" placeholder="Email" required><input id="pass" type="password" placeholder="Password" required><button>Sign in</button></form>
+<p id="status" role="status"></p>
+<div id="app" hidden>
+<p id="title"></p>
+<svg viewBox="0 0 100 90" aria-hidden="true">
+<defs><clipPath id="c"><path d="M50 86C20 64 4 48 4 28C4 13 15 4 28 4c10 0 18 6 22 14C54 10 62 4 72 4c13 0 24 9 24 24c0 20-16 36-46 58z"/></clipPath></defs>
+<g clip-path="url(#c)"><rect width="100" height="90" style="fill:var(--line)"/><rect id="fill" y="90" width="100" height="90" style="fill:var(--love)"/></g>
+</svg>
+<p id="pct">–</p>
+<p id="msg"></p>
+<p id="when"></p>
+<section>
+<h2 id="sendTitle"></h2>
+<label>How much do you love them? <b id="val">100%</b>
+<input id="range" type="range" min="0" max="100" value="100"></label>
+<textarea id="note" rows="3" maxlength="500" placeholder="Write your message"></textarea>
+<button id="send" disabled>Send my love</button>
+</section>
+<p><button id="out">Sign out</button></p>
+</div>
+</main>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,setDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// 1. Paste your Firebase config here
+const firebaseConfig={apiKey:"AIzaSyCAHFkbbDHO2A3Xd0-2VOarWLjWdT4VmBk",authDomain:"for-us-c02ed.firebaseapp.com",projectId:"for-us-c02ed",storageBucket:"for-us-c02ed.firebasestorage.app",messagingSenderId:"724459177998",appId:"1:724459177998:web:c16f8ff85f17c3edbc945f"};
+// 2. Paste the two User UIDs from Authentication > Users
+const HIM="Xl2GD5QGU2Wd0jVBbKo9X4XnYZv2", HER="ZopyrWy0tLftkem0hnuTo2q3t1q2";
+
+const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
+const $=id=>document.getElementById(id);
+let me=null, stop=null;
+function show(d){
+  $("pct").textContent=d?d.percent+"%":"–";
+  $("fill").setAttribute("y",90-(d?Number(d.percent)*.86:0));
+  $("msg").textContent=d?d.note:"No message yet.";
+  $("when").textContent=d?new Date(d.at).toLocaleString():"";
+}
+$("login").onsubmit=async e=>{
+  e.preventDefault();$("status").textContent="Signing in…";
+  try{await signInWithEmailAndPassword(auth,$("email").value,$("pass").value)}
+  catch(err){$("status").textContent="Couldn’t sign in. Check the email and password."}
+};
+$("out").onclick=()=>signOut(auth);
+onAuthStateChanged(auth,user=>{
+  if(stop){stop();stop=null}
+  me=user?user.uid:null;
+  $("login").hidden=!!user;$("app").hidden=!user;$("status").textContent="";show(null);
+  if(!user)return;
+  const him=me===HIM;
+  $("title").textContent=him?"Sarra loves you this much":"He loves you this much";
+  $("sendTitle").textContent=him?"Send your love to Sarra":"Send your love to him";
+  stop=onSnapshot(doc(db,"love",him?HER:HIM),s=>show(s.data()),()=>$("status").textContent="Couldn’t load. Check the UIDs and rules.");
+});
+$("range").oninput=()=>$("val").textContent=$("range").value+"%";
+$("send").disabled=false;
+$("send").onclick=async()=>{
+  $("send").disabled=true;
+  try{
+    await setDoc(doc(db,"love",me),{percent:Number($("range").value),note:$("note").value.trim(),at:Date.now()});
+    $("note").value="";$("status").textContent="Sent ❤";
+  }catch(e){$("status").textContent="Not sent. Check your connection and rules."}
+  $("send").disabled=false;
+};
+</script>
+</body>
+</html>
